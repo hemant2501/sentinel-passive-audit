@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sentinel Passive Security Audit</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="ext-shell" id="extShell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">S</div>
+        <div>
+          <h1>Sentinel Passive Audit</h1>
+          <p class="subtitle">Chrome Extension — Headers, Cookies, CORS, DOM &amp; Error Diagnostics</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button type="button" id="openFullTabBtn" class="btn btn-sm">Full Tab</button>
+      </div>
+    </header>
+
+    <section class="card control-panel">
+      <form id="scanForm" class="scan-form" novalidate>
+        <div class="input-row">
+          <input id="targetUrl" type="text" placeholder="https://example.com" />
+          <button type="submit" id="scanActiveBtn" class="btn btn-primary">Audit Active Tab</button>
+          <button type="button" id="scanCustomBtn" class="btn">Scan URL</button>
+          <button type="button" id="demoBtn" class="btn">Demo</button>
+        </div>
+
+        <div class="backend-row">
+          <label class="toggle">
+            <input type="checkbox" id="useBackendChk" />
+            Use Sentinel Backend API (adds TLS/Cert socket inspection)
+          </label>
+          <input id="backendUrl" type="text" placeholder="http://127.0.0.1:3000" class="backend-input" />
+        </div>
+      </form>
+    </section>
+
+    <section id="loadingPanel" class="card loading-panel hidden">
+      <div class="spinner" aria-hidden="true"></div>
+      <div>
+        <strong>Running passive audit...</strong>
+        <span class="muted">Inspecting active tab headers, cookies, CORS, DOM, and errors.</span>
+      </div>
+    </section>
+
+    <section id="bannerError" class="card error-banner hidden"></section>
+
+    <div id="reportRoot" class="hidden">
+      <section class="card summary-row">
+        <div class="score-ring" id="scoreRing">
+          <span class="grade-letter" id="gradeValue">-</span>
+          <span class="score-num" id="scoreValue">0/100</span>
+        </div>
+        <div class="meta-col">
+          <div><span class="meta-label">Target:</span> <span id="metaUrl" class="mono"></span></div>
+          <div><span class="meta-label">Status / IP:</span> <span id="metaStatus" class="mono"></span></div>
+          <div><span class="meta-label">Mode / Time:</span> <span id="metaMode" class="mono"></span></div>
+        </div>
+        <div class="export-col">
+          <button type="button" id="exportJsonBtn" class="btn btn-sm">JSON</button>
+          <button type="button" id="exportCsvBtn" class="btn btn-sm">CSV</button>
+          <button type="button" id="exportHtmlBtn" class="btn btn-sm">HTML</button>
+        </div>
+      </section>
+
+      <section class="severity-tiles" id="severityTiles"></section>
+
+      <section id="errorsHighlight" class="card errors-highlight hidden">
+        <div class="section-head">
+          <h3>Errors &amp; Chrome Network Diagnostics (<span id="errInlineCount">0</span>)</h3>
+        </div>
+        <div id="errorsQuickList" class="error-list"></div>
+      </section>
+
+      <div class="tabs-bar">
+        <button type="button" class="tab-btn active" data-tab="findings">Findings (<span id="cntFindings">0</span>)</button>
+        <button type="button" class="tab-btn" data-tab="errors">All Errors (<span id="cntErrors">0</span>)</button>
+        <button type="button" class="tab-btn" data-tab="cookies">Cookies &amp; Headers</button>
+        <button type="button" class="tab-btn" data-tab="tls">TLS Info</button>
+      </div>
+
+      <section id="tab-findings" class="tab-panel active">
+        <div class="filter-bar">
+          <input type="search" id="searchInput" placeholder="Filter findings..." />
+          <select id="severityFilter">
+            <option value="all">All Severities</option>
+            <option value="critical">Critical</option>
+            <option value="high">High</option>
+            <option value="medium">Medium</option>
+            <option value="low">Low</option>
+            <option value="info">Info</option>
+          </select>
+        </div>
+        <div id="findingsList" class="findings-list"></div>
+      </section>
+
+      <section id="tab-errors" class="tab-panel hidden">
+        <div class="card">
+          <div id="errorsFullList" class="error-list"></div>
+        </div>
+      </section>
+
+      <section id="tab-cookies" class="tab-panel hidden">
+        <div class="card">
+          <h3>Cookies (via chrome.cookies API)</h3>
+          <div id="cookiesContainer"></div>
+          <h3 style="margin-top:1rem;">Captured Response Headers</h3>
+          <div id="headersContainer"></div>
+        </div>
+      </section>
+
+      <section id="tab-tls" class="tab-panel hidden">
+        <div class="card" id="tlsContainer"></div>
+      </section>
+    </div>
+  </div>
+
+  <script src="analyzers.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

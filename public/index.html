@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sentinel Audit — Passive Website Vulnerability &amp; Error Diagnostics</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">S</div>
+        <div>
+          <h1>Sentinel Passive Audit</h1>
+          <p class="subtitle">Defensive Security Posture, Configuration &amp; Full Error Diagnostic Scanner</p>
+        </div>
+      </div>
+      <div class="topbar-badge">Passive &amp; Read-Only Checks</div>
+    </header>
+
+    <main class="container">
+      <section class="card scan-panel">
+        <form id="scanForm" class="scan-form" novalidate>
+          <div class="input-row">
+            <label for="targetUrl" class="sr-only">Target Website URL</label>
+            <input
+              id="targetUrl"
+              name="url"
+              type="text"
+              placeholder="Enter website URL (e.g. https://example.com)"
+              autocomplete="url"
+              required
+            />
+            <button type="submit" id="scanBtn" class="btn btn-primary">Run Security Audit</button>
+            <button type="button" id="demoBtn" class="btn btn-secondary">Demo Vulnerable Target</button>
+          </div>
+
+          <div class="options-grid" aria-label="Audit Modules">
+            <label class="toggle"><input type="checkbox" id="optTls" checked /> TLS / SSL &amp; Certificate</label>
+            <label class="toggle"><input type="checkbox" id="optHeaders" checked /> Security Headers</label>
+            <label class="toggle"><input type="checkbox" id="optCookies" checked /> Cookie Attributes</label>
+            <label class="toggle"><input type="checkbox" id="optCors" checked /> CORS Policy Probe</label>
+            <label class="toggle"><input type="checkbox" id="optHtml" checked /> HTML / Mixed Content / SRI</label>
+            <label class="toggle"><input type="checkbox" id="optWellKnown" checked /> security.txt &amp; robots.txt</label>
+            <label class="toggle"><input type="checkbox" id="optRedirects" checked /> Follow Redirects</label>
+          </div>
+        </form>
+        <p class="legal-note">
+          Authorization notice: Only audit websites you own or have explicit permission to inspect. Private/localhost IPs are blocked by SSRF protection.
+        </p>
+      </section>
+
+      <section id="loadingPanel" class="card loading-panel hidden" aria-live="polite">
+        <div class="spinner" aria-hidden="true"></div>
+        <div>
+          <strong id="loadingTitle">Running passive security audit...</strong>
+          <p class="muted">Inspecting DNS, TLS handshake, HTTP headers, cookies, CORS, HTML posture, and capturing all errors.</p>
+        </div>
+      </section>
+
+      <section id="clientErrorBanner" class="card error-banner hidden" role="alert"></section>
+
+      <div id="reportRoot" class="hidden">
+        <!-- Summary Header -->
+        <section class="summary-grid">
+          <div class="card score-card">
+            <div class="score-ring" id="scoreRing">
+              <span class="grade-letter" id="gradeValue">-</span>
+              <span class="score-num" id="scoreValue">0/100</span>
+            </div>
+            <div class="score-meta">
+              <div class="meta-row"><span class="meta-label">Scanned URL</span><span id="metaFinalUrl" class="mono"></span></div>
+              <div class="meta-row"><span class="meta-label">Resolved IP</span><span id="metaIp" class="mono"></span></div>
+              <div class="meta-row"><span class="meta-label">HTTP Status</span><span id="metaStatus" class="mono"></span></div>
+              <div class="meta-row"><span class="meta-label">Audit Time</span><span id="metaDuration" class="mono"></span></div>
+            </div>
+          </div>
+
+          <div class="card stats-card">
+            <div class="stats-header">
+              <h2>Diagnostic Breakdown</h2>
+              <div class="export-actions">
+                <button type="button" id="exportJsonBtn" class="btn btn-sm">Export JSON</button>
+                <button type="button" id="exportCsvBtn" class="btn btn-sm">Export CSV</button>
+                <button type="button" id="exportHtmlBtn" class="btn btn-sm">Export HTML</button>
+              </div>
+            </div>
+            <div class="severity-tiles" id="severityTiles"></div>
+            <div id="redirectChainBox" class="redirect-box hidden"></div>
+          </div>
+        </section>
+
+        <!-- Errors Alert Strip (Always highlighted if errors > 0) -->
+        <section id="errorsHighlightPanel" class="card errors-highlight hidden">
+          <div class="section-head">
+            <h3>All Detected Transport, TLS, HTTP &amp; Diagnostic Errors (<span id="errorCountInline">0</span>)</h3>
+            <button type="button" id="jumpErrorsTabBtn" class="btn btn-sm">Inspect Full Error Log</button>
+          </div>
+          <div id="errorsQuickList" class="error-list"></div>
+        </section>
+
+        <!-- Navigation Tabs -->
+        <div class="tabs-bar" role="tablist">
+          <button type="button" class="tab-btn active" data-tab="findings" role="tab" aria-selected="true">
+            Findings &amp; Remediations (<span id="tabCountFindings">0</span>)
+          </button>
+          <button type="button" class="tab-btn" data-tab="errors" role="tab" aria-selected="false">
+            All Errors (<span id="tabCountErrors">0</span>)
+          </button>
+          <button type="button" class="tab-btn" data-tab="tls" role="tab" aria-selected="false">
+            TLS &amp; Certificate
+          </button>
+          <button type="button" class="tab-btn" data-tab="headers" role="tab" aria-selected="false">
+            Cookies &amp; Raw Headers
+          </button>
+        </div>
+
+        <!-- Tab 1: Findings -->
+        <section id="tab-findings" class="tab-panel active">
+          <div class="card filter-bar">
+            <input type="search" id="searchInput" placeholder="Filter findings by keyword, CWE, header, or evidence..." />
+            <select id="severityFilter" aria-label="Filter by severity">
+              <option value="all">All Severities</option>
+              <option value="critical">Critical</option>
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
+              <option value="info">Info</option>
+            </select>
+            <select id="categoryFilter" aria-label="Filter by category">
+              <option value="all">All Categories</option>
+            </select>
+            <button type="button" id="toggleAllBtn" class="btn btn-sm">Expand All</button>
+          </div>
+          <div id="findingsList" class="findings-list"></div>
+        </section>
+
+        <!-- Tab 2: Errors -->
+        <section id="tab-errors" class="tab-panel hidden">
+          <div class="card">
+            <h3>Complete Diagnostic Error Log</h3>
+            <p class="muted">Every DNS, SSRF, TCP/timeout, TLS handshake, redirect, HTTP status, or parser error encountered during this scan.</p>
+            <div id="errorsFullList" class="error-list"></div>
+          </div>
+        </section>
+
+        <!-- Tab 3: TLS -->
+        <section id="tab-tls" class="tab-panel hidden">
+          <div id="tlsDetailsContainer" class="card"></div>
+        </section>
+
+        <!-- Tab 4: Cookies & Headers -->
+        <section id="tab-headers" class="tab-panel hidden">
+          <div class="card">
+            <h3>Set-Cookie Security Matrix</h3>
+            <div id="cookiesContainer"></div>
+          </div>
+          <div class="card">
+            <h3>Raw HTTP Response Headers</h3>
+            <div id="rawHeadersContainer"></div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
